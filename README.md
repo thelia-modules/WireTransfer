@@ -52,6 +52,7 @@ Un email de notification de paiement est envoyé à vos clients lorsque vous ave
         1. $ACCOUNT_HOLDER_NAME: nom du titulaire du compte
         2. $IBAN: Numéro IBAN
         3. $BIC: code BIC
+        4. $AMOUNT: montant à virer (le solde quand un avoir ou une carte cadeau paie une partie de la commande), nombre arrondi au centime que le thème met en forme
         
     - Utilisation:
         ```
@@ -110,6 +111,7 @@ The content of this e-mail could be configured in the back-office ->  Le contenu
         1. $ACCOUNT_HOLDER_NAME: name of the bank account holder
         2. $IBAN: IBAN number
         3. $BIC: BIC code
+        4. $AMOUNT: amount to transfer (the balance when a credit note or a gift card pays a part of the order), a number rounded to the cent, for the theme to format
         
     - Usage:
         ```
@@ -146,18 +148,22 @@ for Thelia 2.5.
   `WireTransfer\Hook\Back\ConfigurationHook` (`module.configuration`, déclaré par
   `getSubscribedHooks()`, donc auto-découvert — `Config/config.xml` n'a plus de section `<hooks>`),
   template `templates/backOffice/default-twig/WireTransfer/module-configuration.html.twig`.
-- **Front-office** : Thelia 3 a supprimé les hooks Smarty du front **sans remplacement
-  fonctionnel** — `ThemeHookInterface` et le tag `thelia.theme_hook` existent, mais rien ne
-  consomme le tag et aucune fonction Twig `theme_hook()` n'est enregistrée. Les coordonnées
-  bancaires sont donc exposées par une **fonction Twig** :
+- **Front-office** : les coordonnées bancaires et le montant à virer sont rendus sur la page de
+  confirmation de commande par `WireTransfer\Hook\Theme\BankDetailsThemeHook`, au point de thème
+  `order-placed.additional-payment-info`. Le thème y passe la commande (Flexy 1.3.0 ou plus) :
 
     ```twig
-    {{ wiretransfer_bank_info(order_id) }}
+    {{ theme_hook('order-placed.additional-payment-info', {order: placed_order}) }}
     ```
 
-  Elle ne rend rien si la commande n'a pas été payée par virement. Le markup est construit par
+  Rien n'est rendu si la commande n'est pas payée par virement, ni s'il ne reste rien à virer, ni
+  pour une commande qui n'attend plus son paiement (payée, annulée, remboursée). Le thème répond
+  de la commande qu'il fournit : le module ne vérifie pas qu'elle appartient au visiteur. Flexy
+  fournit celle que le visiteur vient de valider. Le markup est construit par
   `WireTransfer\Service\WireTransferBankInfoRenderer`, qui est la **seule barrière
-  d'échappement** — le message configuré par le marchand est volontairement rendu brut.
+  d'échappement** : le message configuré par le marchand est volontairement rendu brut.
+  La fonction Twig `wiretransfer_bank_info(order_id)` reste disponible, mais un gabarit de thème
+  ne doit pas l'appeler directement : la page casserait une fois le module désactivé.
 - **Routes** : déclarées par attributs `#[Route]` sur le contrôleur. `Config/routing.xml` a été
   supprimé : Thelia 3 le charge encore mais en émettant une dépréciation, et cumuler les deux
   mécanismes enregistrait la route en double. Chemin inchangé (`/admin/wiretransfer/configure`),
@@ -169,6 +175,48 @@ for Thelia 2.5.
 
 ### Boucle `wiretransfer.get.info`
 
-Toujours disponible et inchangée : elle retourne `ACCOUNT_HOLDER_NAME`, `IBAN`, `BIC`, `MESSAGE`
-pour un `order_id`. Sous Flexy, préférez la fonction Twig `wiretransfer_bank_info()` ci-dessus, qui
-encapsule cette logique — la boucle n'a plus de consommateur dans le module.
+Toujours disponible : elle retourne `ACCOUNT_HOLDER_NAME`, `IBAN`, `BIC`, `MESSAGE` et, depuis la
+3.0.0, `AMOUNT` (le montant à virer) pour un `order_id`. Elle ne retourne rien s'il ne reste rien à
+virer, ni pour une commande qui n'attend plus son paiement. Sous Flexy, le point de thème ci-dessus
+suffit : la boucle n'a plus de consommateur dans le module.
+
+Ni la boucle ni la fonction Twig `wiretransfer_bank_info(order_id)` ne vérifient que la commande
+appartient au visiteur : le gabarit qui les appelle leur passe une commande dont il répond, jamais
+un identifiant lu dans l'adresse de la page.
+
+### Paying the balance of an order
+
+Since 3.0.0 (Thelia 3.3.0 or later), a wire transfer can pay what is left of an order once an
+instant payment means of the shop, such as a credit note or a gift card, has paid a part of it.
+The module declares `Thelia\Module\BalanceChargingPaymentModuleInterface`, which is what makes the
+core offer it for such an order.
+
+The confirmation page asks the buyer for that balance, not for the total of the order: an order of
+218.98 € with a credit note of 30 € shows an amount to transfer of 188.98 €. The `AMOUNT` output of
+the `wiretransfer.get.info` loop gives the same figure. Nothing is shown when the instant means
+paid the whole order, nor for an order that no longer waits for its payment (paid, cancelled or
+refunded).
+
+Once the transfer is received, set the order to "paid" in the back-office as before: the core
+settles the part of the wire transfer. An order that was cancelled first is the exception: forced
+back to "paid", its part stays released and the core logs it.
+
+### Upgrading from 2.x
+
+3.0.0 has breaking changes:
+
+- **Thelia 3.3.0 or later is required** (3.0.0 before). On an older core, stay on 2.4.0: Composer
+  does so by itself (`conflict` on `thelia/core <3.3.0`).
+- **The bank details moved to another theme point.** They are rendered on
+  `order-placed.additional-payment-info`, which receives the order, and no longer on
+  `order-placed.bottom`. Flexy has that point since 1.3.0. A custom theme calls it on its
+  confirmation page with
+  `{{ theme_hook('order-placed.additional-payment-info', {order: placed_order}) }}`. The theme
+  answers for the order it passes: the module does not check that it belongs to the visitor.
+- **`WireTransfer\Listener\RememberPlacedOrder` is removed**, with its `SESSION_KEY` constant: the
+  order no longer travels through the session.
+- `WireTransferBankInfoRenderer` and `BankDetailsThemeHook` have other constructor arguments.
+  Nothing to do when they come from the container.
+- The bank details block and the `wiretransfer.get.info` loop give nothing when nothing is left to
+  transfer, nor for an order that is paid, cancelled or refunded. They gave the bank details of
+  such an order before.
