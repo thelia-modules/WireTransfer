@@ -24,7 +24,8 @@ use WireTransfer\Service\WireTransferBankInfoRenderer;
  *
  * NOTE: a theme template must not call this directly — a module Twig function is resolved at
  * compile time, so the page breaks when the module is disabled. Flexy gets the bank details from
- * WireTransfer\Hook\Theme\BankDetailsThemeHook, on its order-placed.bottom theme point.
+ * WireTransfer\Hook\Theme\BankDetailsThemeHook, on its order-placed.additional-payment-info
+ * theme point.
  */
 final class WireTransferExtension extends AbstractExtension
 {

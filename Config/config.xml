@@ -23,7 +23,7 @@
         No <hooks> section: WireTransfer\Hook\Back\ConfigurationHook declares itself through
         getSubscribedHooks(), which Thelia 3 auto-discovers. The front-office bank details are
         served by WireTransfer\Hook\Theme\BankDetailsThemeHook (ThemeHookInterface, auto-discovered
-        too) on Flexy's order-placed.bottom point.
+        too) on the order-placed.additional-payment-info point of the theme, which passes the order.
     -->
 
     <!--

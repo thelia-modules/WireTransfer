@@ -2,6 +2,7 @@
 
 return array(
     'Account holder name' => 'Account holder name',
+    'Amount to transfer' => 'Amount to transfer',
     'BIC (Bank Identifier Code)' => 'BIC (Bank Identifier Code)',
     'BIC code' => 'BIC code',
     'Bank information parameters have not been defined.' => 'Bank information parameters have not been defined.',
