@@ -37,6 +37,7 @@ use Thelia\Core\Template\Element\LoopResultRow;
 use Thelia\Core\Template\Loop\Argument\Argument;
 use Thelia\Core\Template\Loop\Argument\ArgumentCollection;
 use Thelia\Model\OrderQuery;
+use WireTransfer\Service\ChargedAmount;
 use WireTransfer\WireTransfer;
 
 /**
@@ -53,18 +54,32 @@ class GetBankInformation extends BaseLoop implements ArraySearchLoopInterface
     {
         $order = OrderQuery::create()->findPk($this->getOrderId());
 
-        if ($order !== null && $order->getPaymentModuleId() === WireTransfer::getModuleId()) {
-            $loopResultRow = new LoopResultRow();
-
-            $loopResultRow
-                ->set('BIC', WireTransfer::getConfigValue('bic'))
-                ->set('IBAN', WireTransfer::getConfigValue('iban'))
-                ->set('ACCOUNT_HOLDER_NAME', WireTransfer::getConfigValue('name'))
-                ->set('MESSAGE', WireTransfer::getConfigValue('message'))
-            ;
-
-            $loopResult->addRow($loopResultRow);
+        if ($order === null || $order->getPaymentModuleId() !== WireTransfer::getModuleId()) {
+            return $loopResult;
         }
+
+        // A loop is not always built by the container: the amount is read with the dispatcher
+        // the loop was initialised with.
+        $amountToTransfer = (new ChargedAmount($this->dispatcher))->leftToTransfer($order);
+
+        // Nothing to transfer for an order that no longer waits for its payment, nor once a
+        // credit note or a gift card paid the whole of it.
+        if (null === $amountToTransfer) {
+            return $loopResult;
+        }
+
+        $loopResultRow = new LoopResultRow();
+
+        $loopResultRow
+            ->set('BIC', WireTransfer::getConfigValue('bic'))
+            ->set('IBAN', WireTransfer::getConfigValue('iban'))
+            ->set('ACCOUNT_HOLDER_NAME', WireTransfer::getConfigValue('name'))
+            ->set('MESSAGE', WireTransfer::getConfigValue('message'))
+            // A number, already rounded to the cent: the theme formats it for its locale.
+            ->set('AMOUNT', (float) $amountToTransfer)
+        ;
+
+        $loopResult->addRow($loopResultRow);
 
         return $loopResult;
     }
