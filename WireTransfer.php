@@ -39,11 +39,17 @@ use Thelia\Log\Tlog;
 use Thelia\Model\MessageQuery;
 use Thelia\Model\Order;
 use Thelia\Module\AbstractPaymentModule;
+use Thelia\Module\BalanceChargingPaymentModuleInterface;
 
 /**
  * Class WireTransfer.
+ *
+ * Charges nothing itself: the buyer transfers the amount the confirmation page asks for, which
+ * is the balance left by the instant means of the shop (Service\ChargedAmount). That is what
+ * BalanceChargingPaymentModuleInterface declares, and what lets a credit note or a gift card pay
+ * a part of an order paid by wire transfer.
  */
-class WireTransfer extends AbstractPaymentModule
+class WireTransfer extends AbstractPaymentModule implements BalanceChargingPaymentModuleInterface
 {
     public const MESSAGE_DOMAIN = 'wiretransfer';
 
@@ -133,7 +139,7 @@ class WireTransfer extends AbstractPaymentModule
     public static function configureServices(ServicesConfigurator $servicesConfigurator): void
     {
         $servicesConfigurator->load(self::getModuleCode().'\\', __DIR__)
-            ->exclude([__DIR__.'/I18n/*'])
+            ->exclude([__DIR__.'/I18n/*', __DIR__.'/Tests/*'])
             ->autowire(true)
             ->autoconfigure(true);
     }

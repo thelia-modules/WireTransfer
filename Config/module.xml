@@ -7,12 +7,12 @@
     <descriptive locale="en_US">
         <title>Wire transfer payment</title>
     </descriptive>
-    <version>2.4.0</version>
+    <version>3.0.0</version>
     <author>
         <name>Thelia</name>
         <email>info@thelia.net</email>
     </author>
     <type>payment</type>
-    <thelia>3.0.0</thelia>
+    <thelia>3.3.0</thelia>
     <stability>beta</stability>
 </module>
