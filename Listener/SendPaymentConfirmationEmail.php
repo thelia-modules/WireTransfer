@@ -31,6 +31,7 @@ use Thelia\Core\Event\Order\OrderEvent;
 use Thelia\Core\Event\TheliaEvents;
 use Thelia\Mailer\MailerFactory;
 use Thelia\Model\ConfigQuery;
+use Thelia\Model\OrderStatusQuery;
 use WireTransfer\WireTransfer;
 
 /**
@@ -59,7 +60,7 @@ class SendPaymentConfirmationEmail extends BaseAction implements EventSubscriber
     {
         $order = $event->getOrder();
 
-        if ($order->getPaymentModuleId() !== WireTransfer::getModuleId() || !$order->isPaid()) {
+        if ($order->getPaymentModuleId() !== WireTransfer::getModuleId() || !$order->isPaid() || $this->wasAlreadyPaid($event)) {
             return;
         }
 
@@ -78,10 +79,23 @@ class SendPaymentConfirmationEmail extends BaseAction implements EventSubscriber
         );
     }
 
+    /**
+     * Whether the order was paid before this change: a parcel leaving or a preparation starting moves an
+     * order between statuses that all stand for a paid one, and the payment was confirmed on the first.
+     */
+    private function wasAlreadyPaid(OrderEvent $event): bool
+    {
+        $previousStatusId = $event->getPreviousStatusId();
+
+        return null !== $previousStatusId
+            && true === OrderStatusQuery::create()->findPk($previousStatusId)?->isPaid(false);
+    }
+
     public static function getSubscribedEvents(): array
     {
         return [
-            TheliaEvents::ORDER_UPDATE_STATUS => ['sendConfirmationEmail', 128],
+            // After the core (Thelia\Action\Order, 128) has written the new status: isPaid() reads it.
+            TheliaEvents::ORDER_UPDATE_STATUS => ['sendConfirmationEmail', 126],
         ];
     }
 }
