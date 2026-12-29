@@ -7,6 +7,13 @@ All notable changes to this project are documented in this file. The format foll
 Versions before 3.0.0 are described in the
 [GitHub releases](https://github.com/thelia-modules/WireTransfer/releases).
 
+## [3.0.1] - 2026-12-29
+
+### Fixed
+
+- The payment confirmation is sent to the customer once, when the order is paid, and no longer again when a parcel
+  leaves.
+
 ## [3.0.0] - 2026-12-15
 
 See "Upgrading from 2.x" in the README.
