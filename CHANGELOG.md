@@ -7,6 +7,12 @@ All notable changes to this project are documented in this file. The format foll
 Versions before 3.0.0 are described in the
 [GitHub releases](https://github.com/thelia-modules/WireTransfer/releases).
 
+## [3.0.2] - 2026-12-30
+
+### Fixed
+
+- The French label of the customer message says that it is shown when the order is placed, not once it is paid.
+
 ## [3.0.1] - 2026-12-29
 
 ### Fixed
